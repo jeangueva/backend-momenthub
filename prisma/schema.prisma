@@ -1,0 +1,324 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Usuarios de la plataforma
+model User {
+  id                String   @id @default(cuid())
+  email             String   @unique
+  password          String
+  firstName         String
+  lastName          String
+  avatar            String?
+  phone             String?
+  isEmailVerified   Boolean  @default(false)
+  isPhoneVerified   Boolean  @default(false)
+  role              UserRole @default(USER)
+  subscription      Subscription?
+  events            Event[]
+  media             Media[]
+  comments          Comment[]
+  payments          Payment[]
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  lastLoginAt       DateTime?
+  isActive          Boolean  @default(true)
+
+  @@map("users")
+}
+
+// Eventos creados por los usuarios
+model Event {
+  id                String        @id @default(cuid())
+  name              String
+  description       String?
+  category          EventCategory
+  startDate         DateTime
+  endDate           DateTime
+  duration          Int           // en días
+  isPublic          Boolean       @default(true)
+  allowGuestView    Boolean       @default(false)
+  allowComments     Boolean       @default(true)
+  maxGuests         Int           @default(1000)
+  maxStorageGB      Float         @default(5.0)
+  customDomain      String?
+  backgroundImage   String?
+  buttonText        String        @default("Upload Media")
+  buttonColor       String        @default("#e12e2f")
+  buttonTextColor   String        @default("#ffffff")
+  pageTextColor     String        @default("#ffffff")
+  qrCode            String        @unique
+  publicUrl         String        @unique
+  status            EventStatus   @default(ACTIVE)
+  totalStorageUsed  Float         @default(0.0)
+  totalUploads      Int           @default(0)
+  totalViews        Int           @default(0)
+  totalDownloads    Int           @default(0)
+  userId            String
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  media             Media[]
+  comments          Comment[]
+  guests            Guest[]
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  expiresAt         DateTime
+
+  @@map("events")
+}
+
+// Medios (fotos y videos) subidos por los invitados
+model Media {
+  id                String      @id @default(cuid())
+  fileName          String
+  originalName      String
+  fileType          String
+  mimeType          String
+  fileSize          Int         // en bytes
+  width             Int?
+  height             Int?
+  duration          Float?      // para videos, en segundos
+  thumbnail         String?
+  wasabiKey         String      @unique
+  wasabiUrl         String
+  cloudinaryUrl     String?     // backup
+  isProcessed       Boolean     @default(false)
+  isModerated       Boolean     @default(true)
+  moderationStatus  ModerationStatus @default(APPROVED)
+  eventId           String
+  event             Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  uploadedBy        String?     // email o nombre del invitado
+  uploadedByPhone   String?
+  uploadedByEmail   String?
+  userId            String?     // si el usuario está registrado
+  user              User?       @relation(fields: [userId], references: [id])
+  comments          Comment[]
+  views             Int         @default(0)
+  downloads         Int         @default(0)
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+  expiresAt         DateTime    // cuando expira el medio
+
+  @@map("media")
+}
+
+// Comentarios en los medios
+model Comment {
+  id                String   @id @default(cuid())
+  content           String
+  authorName        String
+  authorEmail       String?
+  authorPhone       String?
+  isModerated       Boolean  @default(true)
+  moderationStatus  ModerationStatus @default(APPROVED)
+  mediaId           String
+  media             Media    @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  eventId           String
+  event             Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId            String?
+  user              User?    @relation(fields: [userId], references: [id])
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@map("comments")
+}
+
+// Invitados del evento
+model Guest {
+  id                String   @id @default(cuid())
+  name              String?
+  email             String?
+  phone             String?
+  eventId           String
+  event             Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  uploadCount       Int      @default(0)
+  lastUploadAt      DateTime?
+  isBlocked         Boolean  @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@unique([email, eventId])
+  @@unique([phone, eventId])
+  @@map("guests")
+}
+
+// Planes de precios disponibles
+model PricingPlan {
+  id                String           @id @default(cuid())
+  name              String           @unique
+  displayName       String
+  description       String?
+  price             Float
+  currency          String           @default("USD")
+  interval          BillingInterval
+  intervalCount     Int              @default(1)
+  features          Json             // Array de características del plan
+  maxEvents         Int?
+  maxStorageGB      Float?
+  maxGuestsPerEvent Int?
+  maxEventDuration  Int?             // en días
+  isActive          Boolean          @default(true)
+  isPopular         Boolean          @default(false)
+  sortOrder         Int              @default(0)
+  stripePriceId     String?         @unique
+  mercadopagoPriceId String?        @unique
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  @@map("pricing_plans")
+}
+
+// Suscripciones de usuarios
+model Subscription {
+  id                String           @id @default(cuid())
+  userId            String           @unique
+  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId            String
+  plan              PricingPlan      @relation(fields: [planId], references: [id])
+  status            SubscriptionStatus
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime?
+  cancelAtPeriodEnd Boolean          @default(false)
+  canceledAt        DateTime?
+  endedAt           DateTime?
+  trialStart        DateTime?
+  trialEnd          DateTime?
+  // Stripe
+  stripeCustomerId  String?
+  stripeSubscriptionId String?
+  stripePriceId     String?
+  // MercadoPago
+  mercadopagoCustomerId String?
+  mercadopagoSubscriptionId String?
+  mercadopagoPriceId String?
+  // Metadatos
+  metadata          Json?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  @@map("subscriptions")
+}
+
+// Pagos realizados por los usuarios
+model Payment {
+  id                String           @id @default(cuid())
+  userId            String
+  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subscriptionId    String?
+  subscription      Subscription?    @relation(fields: [subscriptionId], references: [id])
+  amount            Float
+  currency          String           @default("USD")
+  status            PaymentStatus
+  paymentMethod     PaymentMethod
+  // Stripe
+  stripePaymentIntentId String?
+  stripeChargeId    String?
+  // MercadoPago
+  mercadopagoPaymentId String?
+  mercadopagoPreferenceId String?
+  // Metadatos
+  description       String?
+  metadata          Json?
+  failureReason     String?
+  refundedAt        DateTime?
+  refundAmount      Float?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  @@map("payments")
+}
+
+// Colas de procesamiento
+model ProcessingQueue {
+  id                String              @id @default(cuid())
+  mediaId           String              @unique
+  media             Media               @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  status            ProcessingStatus    @default(PENDING)
+  priority          Int                 @default(0)
+  attempts          Int                 @default(0)
+  maxAttempts       Int                 @default(3)
+  errorMessage      String?
+  startedAt         DateTime?
+  completedAt       DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  @@map("processing_queue")
+}
+
+// Enums
+enum UserRole {
+  USER
+  ADMIN
+  MODERATOR
+}
+
+enum EventCategory {
+  WEDDING
+  BIRTHDAY
+  CORPORATE
+  FAMILY_REUNION
+  SCHOOL_EVENT
+  GROUP_TRAVEL
+  OTHER
+}
+
+enum EventStatus {
+  ACTIVE
+  PAUSED
+  EXPIRED
+  DELETED
+}
+
+enum ModerationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  FLAGGED
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELED
+  PAST_DUE
+  UNPAID
+  TRIALING
+  INCOMPLETE
+  INCOMPLETE_EXPIRED
+}
+
+enum BillingInterval {
+  MONTH
+  YEAR
+}
+
+enum PaymentStatus {
+  PENDING
+  PROCESSING
+  SUCCEEDED
+  FAILED
+  CANCELED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+enum PaymentMethod {
+  STRIPE
+  MERCADOPAGO
+  MANUAL
+}
+
+enum ProcessingStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  RETRY
+}

@@ -1,0 +1,107 @@
+version: '3.8'
+
+services:
+  # Base de datos PostgreSQL
+  postgres:
+    image: postgres:15-alpine
+    container_name: vibe_capture_postgres
+    environment:
+      POSTGRES_DB: vibe_capture_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - vibe_capture_network
+    restart: unless-stopped
+
+  # Redis para cache y colas
+  redis:
+    image: redis:7-alpine
+    container_name: vibe_capture_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - vibe_capture_network
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+
+  # Backend de la aplicación
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: vibe_capture_backend
+    environment:
+      NODE_ENV: development
+      PORT: 3001
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/vibe_capture_db
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: your-super-secret-jwt-key-here
+      JWT_EXPIRES_IN: 7d
+      WASABI_ACCESS_KEY_ID: ${WASABI_ACCESS_KEY_ID}
+      WASABI_SECRET_ACCESS_KEY: ${WASABI_SECRET_ACCESS_KEY}
+      WASABI_REGION: ${WASABI_REGION}
+      WASABI_BUCKET_NAME: ${WASABI_BUCKET_NAME}
+      WASABI_ENDPOINT: ${WASABI_ENDPOINT}
+    ports:
+      - "3001:3001"
+    volumes:
+      - .:/app
+      - /app/node_modules
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - vibe_capture_network
+    restart: unless-stopped
+    command: npm run dev
+
+  # pgAdmin para administrar PostgreSQL
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: vibe_capture_pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@vibecapture.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_CONFIG_SERVER_MODE: 'False'
+    ports:
+      - "5050:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    depends_on:
+      - postgres
+    networks:
+      - vibe_capture_network
+    restart: unless-stopped
+
+  # Redis Commander para administrar Redis
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: vibe_capture_redis_commander
+    environment:
+      REDIS_HOSTS: local:redis:6379
+    ports:
+      - "8081:8081"
+    depends_on:
+      - redis
+    networks:
+      - vibe_capture_network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+  pgadmin_data:
+    driver: local
+
+networks:
+  vibe_capture_network:
+    driver: bridge
