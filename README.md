@@ -4,6 +4,337 @@ Backend completo para la plataforma Vibe Capture, una solución de captura de mo
 
 ## 🚀 Características
 
+- **API REST completa** con Express.js y TypeScript
+- **Autenticación JWT** con refresh tokens
+- **Base de datos PostgreSQL** con Prisma ORM
+- **Subida de archivos** a Wasabi S3
+- **Procesamiento de medios** con Sharp y FFmpeg
+- **Códigos QR** para eventos
+- **Sistema de suscripciones** con Stripe y MercadoPago
+- **Cache Redis** para optimización
+- **WebSockets** para actualizaciones en tiempo real
+- **Rate limiting** y seguridad
+- **Documentación API** completa
+
+## 🛠️ Tecnologías
+
+- **Node.js** con TypeScript
+- **Express.js** como framework web
+- **PostgreSQL** como base de datos
+- **Prisma** como ORM
+- **Redis** para cache y colas
+- **JWT** para autenticación
+- **Wasabi S3** para almacenamiento
+- **Sharp** para procesamiento de imágenes
+- **FFmpeg** para procesamiento de videos
+- **Socket.IO** para WebSockets
+- **Stripe** y **MercadoPago** para pagos
+
+## 📦 Instalación
+
+1. **Clonar el repositorio**
+   ```bash
+   git clone <repository-url>
+   cd backend-vibe-capture
+   ```
+
+2. **Instalar dependencias**
+   ```bash
+   npm install
+   ```
+
+3. **Configurar variables de entorno**
+   ```bash
+   cp env.example .env
+   ```
+   
+   Editar `.env` con tus configuraciones:
+   ```env
+   # Base de datos
+   DATABASE_URL="postgresql://username:password@localhost:5432/vibe_capture_db"
+   
+   # JWT
+   JWT_SECRET=your-super-secret-jwt-key-here
+   JWT_REFRESH_SECRET=your-super-secret-refresh-key-here
+   
+   # Wasabi S3
+   WASABI_ACCESS_KEY_ID=your_wasabi_access_key
+   WASABI_SECRET_ACCESS_KEY=your_wasabi_secret_key
+   WASABI_REGION=us-east-1
+   WASABI_BUCKET_NAME=your-bucket-name
+   
+   # Redis
+   REDIS_URL=redis://localhost:6379
+   ```
+
+4. **Configurar base de datos**
+   ```bash
+   # Ejecutar migraciones
+   npm run migrate
+   
+   # Poblar datos iniciales
+   npm run db:seed
+   ```
+
+5. **Iniciar el servidor**
+   ```bash
+   # Desarrollo
+   npm run dev
+   
+   # Producción
+   npm run build
+   npm start
+   ```
+
+## 🐳 Docker
+
+### Desarrollo con Docker Compose
+
+```bash
+# Iniciar todos los servicios
+docker-compose up -d
+
+# Ver logs
+docker-compose logs -f
+
+# Detener servicios
+docker-compose down
+```
+
+### Servicios incluidos
+
+- **PostgreSQL** (puerto 5432)
+- **Redis** (puerto 6379)
+- **Backend** (puerto 3001)
+- **pgAdmin** (puerto 5050)
+- **Redis Commander** (puerto 8081)
+
+## 🔧 Configuración
+
+### Variables de Entorno
+
+| Variable | Descripción | Requerido |
+|----------|-------------|-----------|
+| `DATABASE_URL` | URL de conexión a PostgreSQL | ✅ |
+| `JWT_SECRET` | Clave secreta para JWT | ✅ |
+| `JWT_REFRESH_SECRET` | Clave secreta para refresh tokens | ✅ |
+| `WASABI_ACCESS_KEY_ID` | Clave de acceso de Wasabi | ✅ |
+| `WASABI_SECRET_ACCESS_KEY` | Clave secreta de Wasabi | ✅ |
+| `WASABI_BUCKET_NAME` | Nombre del bucket de Wasabi | ✅ |
+| `REDIS_URL` | URL de conexión a Redis | ✅ |
+| `FRONTEND_URL` | URL del frontend | ✅ |
+
+### Base de Datos
+
+El esquema de la base de datos está definido en `prisma/schema.prisma`. Incluye:
+
+- **Users**: Usuarios de la plataforma
+- **Events**: Eventos creados por usuarios
+- **Media**: Archivos subidos por invitados
+- **Comments**: Comentarios en medios
+- **Guests**: Invitados de eventos
+- **Subscriptions**: Suscripciones de usuarios
+- **Payments**: Pagos realizados
+- **PricingPlans**: Planes de precios
+
+## 🏗️ Estructura del Proyecto
+
+```
+src/
+├── controllers/        # Controladores de la API
+│   ├── authController.ts
+│   ├── eventController.ts
+│   ├── mediaController.ts
+│   └── ...
+├── middleware/         # Middleware personalizado
+│   ├── auth.ts
+│   ├── errorHandler.ts
+│   └── validation.ts
+├── routes/            # Rutas de la API
+│   ├── auth.ts
+│   ├── events.ts
+│   ├── media.ts
+│   └── ...
+├── services/          # Servicios externos
+│   ├── wasabi.ts
+│   ├── redis.ts
+│   ├── stripe.ts
+│   └── ...
+├── types/             # Tipos TypeScript
+│   └── index.ts
+└── index.ts           # Punto de entrada
+```
+
+## 🔌 API Endpoints
+
+### Autenticación
+- `POST /api/auth/register` - Registrar usuario
+- `POST /api/auth/login` - Iniciar sesión
+- `POST /api/auth/logout` - Cerrar sesión
+- `GET /api/auth/me` - Obtener usuario actual
+
+### Eventos
+- `GET /api/events` - Obtener eventos del usuario
+- `POST /api/events` - Crear evento
+- `GET /api/events/:id` - Obtener evento específico
+- `PUT /api/events/:id` - Actualizar evento
+- `DELETE /api/events/:id` - Eliminar evento
+
+### Medios
+- `GET /api/media/event/:eventId` - Obtener medios de un evento
+- `POST /api/upload/event/:eventId` - Subir archivos
+- `DELETE /api/media/:id` - Eliminar medio
+
+### Público
+- `GET /api/public/event/:eventId` - Información pública del evento
+- `GET /api/public/gallery/:eventId` - Galería pública
+- `POST /api/public/upload/:eventId` - Subir archivos públicos
+
+## 🔒 Seguridad
+
+- **JWT Authentication** con refresh tokens
+- **Rate limiting** para prevenir abuso
+- **CORS** configurado para el frontend
+- **Helmet** para headers de seguridad
+- **Validación** de datos con Zod
+- **Sanitización** de inputs
+- **Encriptación** de contraseñas con bcrypt
+
+## 📊 Monitoreo
+
+- **Health check** en `/health`
+- **Logs estructurados** con Morgan
+- **Métricas** de rendimiento
+- **Error tracking** centralizado
+
+## 🧪 Testing
+
+```bash
+# Ejecutar tests
+npm run test
+
+# Tests en modo watch
+npm run test:watch
+
+# Coverage
+npm run test:coverage
+```
+
+## 📦 Scripts Disponibles
+
+```bash
+# Desarrollo
+npm run dev          # Iniciar servidor de desarrollo
+npm run build        # Construir para producción
+npm start            # Iniciar servidor de producción
+
+# Base de datos
+npm run migrate      # Ejecutar migraciones
+npm run migrate:deploy # Desplegar migraciones
+npm run db:seed      # Poblar datos iniciales
+npm run db:studio    # Abrir Prisma Studio
+
+# Linting
+npm run lint         # Ejecutar linter
+npm run lint:fix     # Corregir errores de linting
+```
+
+## 🚀 Despliegue
+
+### Heroku
+
+1. Crear aplicación en Heroku
+2. Configurar variables de entorno
+3. Conectar repositorio
+4. Desplegar automáticamente
+
+### Docker
+
+```bash
+# Construir imagen
+docker build -t vibe-capture-backend .
+
+# Ejecutar contenedor
+docker run -p 3001:3001 vibe-capture-backend
+```
+
+### AWS/GCP/Azure
+
+1. Configurar base de datos PostgreSQL
+2. Configurar Redis
+3. Configurar Wasabi S3
+4. Desplegar aplicación
+5. Configurar variables de entorno
+
+## 🔧 Desarrollo
+
+### Estructura de Commits
+
+```
+feat: nueva funcionalidad
+fix: corrección de bug
+docs: documentación
+style: formato de código
+refactor: refactorización
+test: tests
+chore: tareas de mantenimiento
+```
+
+### Pull Requests
+
+1. Crear rama desde `main`
+2. Implementar cambios
+3. Ejecutar tests
+4. Crear pull request
+5. Revisar y mergear
+
+## 📈 Performance
+
+- **Compresión** con gzip
+- **Cache** con Redis
+- **Optimización** de consultas
+- **Lazy loading** de datos
+- **Rate limiting** inteligente
+
+## 🔍 Debugging
+
+```bash
+# Logs detallados
+DEBUG=* npm run dev
+
+# Logs específicos
+DEBUG=app:*,prisma:* npm run dev
+```
+
+## 🤝 Contribución
+
+1. Fork el proyecto
+2. Crear una rama para tu feature
+3. Commit tus cambios
+4. Push a la rama
+5. Abrir un Pull Request
+
+## 📄 Licencia
+
+Este proyecto está bajo la Licencia MIT. Ver `LICENSE` para más detalles.
+
+## 🆘 Soporte
+
+Si tienes problemas o preguntas:
+
+1. Revisar la documentación
+2. Buscar en issues existentes
+3. Crear un nuevo issue con detalles del problema
+
+## 🔗 Enlaces Útiles
+
+- [Documentación de Express](https://expressjs.com/)
+- [Documentación de Prisma](https://www.prisma.io/docs)
+- [Documentación de PostgreSQL](https://www.postgresql.org/docs/)
+- [Documentación de Redis](https://redis.io/documentation)
+
+## 🚀 Características
+
 ### Core Features
 - **Gestión de Eventos**: Crear, editar y gestionar eventos personalizables
 - **Sistema de Archivos**: Subida y descarga de fotos/videos con Wasabi S3
